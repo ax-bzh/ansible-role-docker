@@ -1,0 +1,19 @@
+---
+- name: Ensure Auditd is installed
+  ansible.builtin.package:
+    name: "{{ docker_auditd_packages }}"
+    state: present
+
+- name: Copy Audidt rules for docker
+  ansible.builtin.copy:
+    src: files/docker.rules
+    dest: /etc/audit/rules.d/{{ docker_auditd_rules }}
+    owner: root
+    group: root
+    mode: "600"
+
+- name: Restart Auditd and ensure it is enabled at boot
+  ansible.builtin.service:
+    name: auditd
+    state: restarted
+    enabled: true

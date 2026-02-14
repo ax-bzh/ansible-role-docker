@@ -1,0 +1,180 @@
+---
+# Edition can be one of: 'ce' (Community Edition) or 'ee' (Enterprise Edition).
+docker_edition: 'ce'
+
+# Docker packages to install
+docker_packages:
+  - "docker-{{ docker_edition }}"
+  - "docker-{{ docker_edition }}-cli"
+  - "docker-{{ docker_edition }}-rootless-extras"
+  - "containerd.io"
+  - docker-buildx-plugin
+docker_packages_state: present
+
+# Docker packages to remove
+docker_obsolete_packages:
+  - docker
+  - docker.io
+  - docker-engine
+  - docker-doc
+  - docker-compose
+  - docker-compose-v2
+  - podman-docker
+  - containerd
+  - runc
+
+# Service options.
+docker_service_manage: true
+docker_service_state: started
+docker_service_enabled: true
+docker_service_start_command: ""
+docker_restart_handler_state: restarted
+
+# Docker Compose Plugin options.
+docker_install_compose_plugin: true
+docker_compose_package: docker-compose-plugin
+docker_compose_package_state: present
+
+# Docker Compose options.
+docker_install_compose: false
+docker_compose_version: "v2.32.1"
+docker_compose_arch: "{{ ansible_facts.architecture }}"
+docker_compose_url: "https://github.com/docker/compose/releases/download/{{ docker_compose_version }}/docker-compose-linux-{{ docker_compose_arch }}"
+docker_compose_path: /usr/local/bin/docker-compose
+
+# Enable repo setup
+docker_add_repo: true
+
+# Docker repo URL.
+docker_repo_url: https://download.docker.com/linux
+
+# Used only for Debian/Ubuntu/Pop!_OS/Linux Mint. Switch 'stable' to 'nightly' if needed.
+docker_apt_release_channel: stable
+# docker_apt_ansible_distribution is a workaround for Ubuntu variants which can't be identified as such by Ansible,
+# and is only necessary until Docker officially supports them.
+docker_apt_ansible_distribution: "{{ 'ubuntu' if ansible_facts.distribution in ['Pop!_OS', 'Linux Mint'] else ansible_facts.distribution }}"
+docker_apt_gpg_key: "{{ docker_repo_url }}/{{ docker_apt_ansible_distribution | lower }}/gpg"
+docker_apt_filename: "docker"
+
+# A list of users who will be added to the docker group.
+docker_users:
+  - "{{ ansible_user | default(ansible_env.USER) }}"
+  - root
+
+# Allow automatic reboot when GRUB is updated
+docker_allow_reboot: false
+
+# Docker daemon options as a dict
+docker_daemon_options: {
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3",
+  },
+  "storage-driver": "overlay2",
+  "data-root": "/var/lib/docker",
+  "exec-opts": ["native.cgroupdriver=systemd"],
+  "live-restore": true,
+  "userland-proxy": false,
+  "icc": false,
+  "no-new-privileges": true,
+  "userns-remap": "default",
+  "default-ulimits": {
+    "nofile": {
+      "Name": "nofile",
+      "Hard": 65536,
+      "Soft": 65536
+    },
+    "nproc": {
+      "Name": "nproc",
+      "Hard": 4096,
+      "Soft": 4096
+    }
+  },
+  "default-address-pools": [
+    {
+      "base": "172.20.0.0/16",
+      "size": 24
+    }
+  ],
+  "features": {
+    "buildkit": true
+  },
+  "builder": {
+    "gc": {
+      "enabled": true,
+      "defaultKeepStorage": "10GB"
+    }
+  },
+  "metrics-addr": "0.0.0.0:9323",
+  "experimental": true,
+  "insecure-registries": [],
+  "registry-mirrors": [],
+  "max-concurrent-downloads": 3,
+  "max-concurrent-uploads": 5,
+  "shutdown-timeout": 30,
+  "authorization-plugins": []
+}
+
+# Do not delete those parameters.
+# They can be overwritten directly in the playbook
+docker_sysctl_unsupported_entries: {}
+docker_sysctl_overwrite: {}
+
+# File in which sysctl parameters are saved. Will be save under /etc/sysctl.d/
+docker_sysctl_file: "docker.conf"
+
+# These settings enhance security and/or enable features to ensure Docker works correctly
+docker_sysctl_config:
+  ###### Docker network optimization
+  # Enables IPv4 packet forwarding for the bridge via iptables
+  net.bridge.bridge-nf-call-iptables: 1
+  # Enables IPv6 packet forwarding for the bridge via iptables
+  net.bridge.bridge-nf-call-ip6tables: 1
+  # Enables packet routing between interfaces. This parameter is mandatory for containers to communicate with each other and with the outside world.
+  net.ipv4.ip_forward: 1
+
+  ###### Security hardening
+  # Protection against IP spoofing.
+  # Verifies that incoming packets originate from a valid route. Mode 1 = ‘Strict mode’: verifies that the return route exists via the same interface.
+  net.ipv4.conf.all.rp_filter: 1
+  # Same thing, but for interfaces created AFTER the parameter is enabled.
+  net.ipv4.conf.default.rp_filter: 1
+  # Disables acceptance of packets with source routing
+  net.ipv4.conf.all.accept_source_route: 0
+  # Same thing, but for interfaces created AFTER the parameter is enabled.
+  net.ipv4.conf.default.accept_source_route: 0
+  # Restricts access to dmesg to privileged users (root)
+  kernel.dmesg_restrict: 1
+  # Restricts access to kptr
+  kernel.kptr_restrict: 2
+
+  # Performance tuning for containers
+  # vm.max_map_count = 262144 # Augmente le nombre de zones mémoires mappées
+  # fs.inotify.max_user_watches = 65536 # Augmente le nombre de changement de fichiers surveillés en temps réel
+  # fs.inotify.max_user_instances = 128 # Augmente le nombre de processus pouvant utiliser inotify
+  # fs.file-max = 500000 # Réduit le nombre maximum de fichiers ouverts sur tout le système
+
+  # Network tuning
+  # net.core.somaxconn = 4096 # Augmente la file d'attente des connexions en attente
+  # net.ipv4.tcp_max_syn_backlog = 2048 # Augmente la file d'attente des connexions TCP en état SYN_RECV
+  # net.core.netdev_max_backlog = 5000 # Augmente la file d'attente des paquets reçus par l'interface réseau avant traitement CPU
+
+# Kernel modules to be enabled
+docker_kernel_modules:
+  # Provide overlay-filesystem functionnality
+  - overlay
+  # Enable packet filtering across bridges. Allow iptables to filter bridge traffic
+  - br_netfilter
+
+docker_apparmor_packages:
+  - apparmor
+  - apparmor-utils
+
+docker_grub_default_options: "quiet apparmor=1 security=apparmor"
+
+docker_auditd_packages:
+  - auditd
+  - audispd-plugins
+
+docker_auditd_rules: "docker.rules"

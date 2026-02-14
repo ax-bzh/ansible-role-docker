@@ -1,0 +1,17 @@
+# Docker daemon
+-w /usr/bin/dockerd -k docker
+-w /usr/bin/docker -k docker
+-w /var/lib/docker -k docker
+-w /etc/docker -k docker
+-w /usr/lib/systemd/system/docker.service -k docker
+-w /usr/lib/systemd/system/docker.socket -k docker
+-w /etc/default/docker -k docker
+
+# Containerd
+-w /usr/bin/containerd -k docker
+-w /var/run/docker.sock -k docker
+-w /var/run/containerd/containerd.sock -k docker
+
+# Docker files
+-w /etc/docker/daemon.json -k docker
+-w /usr/lib/systemd/system/containerd.service -k docker

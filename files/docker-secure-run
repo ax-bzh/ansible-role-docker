@@ -1,0 +1,10 @@
+#!/bin/bash
+
+docker run \
+    --security-opt=no-new-privileges:true \
+    --security-opt=apparmor=docker-custom \
+    --cap-drop=ALL \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+    --pids-limit 100 \
+    "$@"

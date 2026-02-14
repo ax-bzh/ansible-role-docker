@@ -1,0 +1,57 @@
+---
+- name: Ensure AppArmor is installed
+  ansible.builtin.package:
+    name: "{{ docker_apparmor_packages }}"
+    state: present
+
+- name: Ensure AppArmor is started and enabled at boot
+  ansible.builtin.service:
+    name: apparmor
+    state: started
+    enabled: true
+
+- name: Check if GRUB already contains AppArmor option
+  ansible.builtin.command: cat /etc/default/grub
+  register: docker_grub
+  changed_when: false
+  failed_when: false
+
+- name: Ensure AppArmor is launched at boot
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    backrefs: true
+    regexp: '^GRUB_CMDLINE_LINUX_DEFAULT'
+    line: 'GRUB_CMDLINE_LINUX_DEFAULT="{{ docker_grub_default_options }}"'
+    state: present
+  when: ('apparmor' not in docker_grub.stdout)
+  notify: Update GRUB
+
+- name: Copy AppArmor profile for docker
+  ansible.builtin.copy:
+    src: files/docker-apparmor
+    dest: /etc/apparmor.d/docker-custom
+    owner: root
+    group: root
+    mode: "600"
+
+- name: Load AppArmor profile
+  ansible.builtin.command:
+    cmd: "apparmor_parser -r /etc/apparmor.d/docker-custom"
+  changed_when: false
+
+- name: Check AppArmor profile before enforcing
+  ansible.builtin.command:
+    cmd: "aa-status | grep -w 'docker-custom'"
+  register: docker_aa_status_before
+  changed_when: false
+  failed_when: docker_aa_status_before.rc > 1
+  ignore_errors: true
+
+- name: Set AppArmor profile in enforce mode
+  ansible.builtin.command:
+    cmd: "aa-enforce /etc/apparmor.d/docker-custom"
+  register: docker_aa_enforce_result
+  changed_when:
+    - "'aa-enforce' in docker_aa_enforce_result.stdout"
+    - "'enforce' not in docker_aa_status_before.stdout"
+  when: docker_aa_status_before.rc == 0

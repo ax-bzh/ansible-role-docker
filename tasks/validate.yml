@@ -1,0 +1,58 @@
+---
+- name: Validate Docker installation
+  block:
+    - name: Check Docker version
+      ansible.builtin.command: docker --version
+      register: docker_version_check
+      changed_when: false
+
+    - name: Display Docker version
+      ansible.builtin.debug:
+        msg: "Docker version: {{ docker_version_check.stdout }}"
+
+    - name: Check Docker daemon is running
+      ansible.builtin.service_facts:
+
+    - name: Assert Docker service is active
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['docker.service'].state == 'running'
+        fail_msg: "Docker service is not running"
+        success_msg: "Docker service is running correctly"
+
+    - name: Verify Docker socket permissions
+      ansible.builtin.stat:
+        path: /var/run/docker.sock
+      register: docker_socket_stat
+
+    - name: Assert socket has correct permissions
+      ansible.builtin.assert:
+        that:
+          - docker_socket_stat.stat.mode == '0660'
+          - docker_socket_stat.stat.gr_name == 'docker'
+        fail_msg: "Docker socket permissions incorrect"
+        success_msg: "Docker socket permissions correct (0660, group docker)"
+
+    - name: Test Docker functionality
+      ansible.builtin.command: docker run --rm hello-world
+      register: docker_test
+      changed_when: false
+      failed_when: docker_test.rc != 0
+      become: true
+      become_user: "{{ docker_users[0] | default('root') }}"
+      when: docker_users | length > 0
+
+    - name: Verify AppArmor profile is loaded
+      ansible.builtin.command: aa-status
+      register: docker_apparmor_status
+      changed_when: false
+      failed_when: "'docker-custom' not in docker_apparmor_status.stdout"
+
+    - name: Remove test image
+      community.docker.docker_image:
+        state: absent
+        name: hello-world
+
+    - name: Display validation success
+      ansible.builtin.debug:
+        msg: "✅ All Docker validations passed successfully"

@@ -1,0 +1,25 @@
+---
+- name: Ensure Debian is the current OS-specific
+  ansible.builtin.assert:
+    that: ansible_facts.os_family == 'Debian'
+
+- name: Setup Debian
+  ansible.builtin.include_tasks: setup-debian.yml
+
+- name: Setup kernel
+  ansible.builtin.include_tasks: setup-kernel.yml
+
+- name: Install Docker
+  ansible.builtin.include_tasks: docker-install.yml
+
+- name: Setup Docker
+  ansible.builtin.include_tasks: setup-docker.yml
+
+- name: Docker apparmor hardening
+  ansible.builtin.include_tasks: docker-apparmor.yml
+
+- name: Docker auditd hardening
+  ansible.builtin.include_tasks: docker-auditd.yml
+
+- name: Validate installation
+  ansible.builtin.include_tasks: validate.yml

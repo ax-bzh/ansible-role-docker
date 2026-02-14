@@ -1,0 +1,33 @@
+---
+- name: Change sysctl
+  when: ansible_facts["virtualization_type"] not in ['docker', 'lxc', 'openvz']
+  block:
+    - name: Protect sysctl.conf
+      ansible.builtin.file:
+        path: "/etc/sysctl.d/{{ docker_sysctl_file }}"
+        owner: root
+        group: root
+        mode: "0440"
+        state: touch
+        modification_time: preserve
+        access_time: preserve
+
+    - name: Change various sysctl-settings, look at the sysctl-vars file for documentation
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_set: true
+        sysctl_file: "/etc/sysctl.d/{{ docker_sysctl_file }}"
+        state: present
+        reload: true
+        ignoreerrors: true
+      with_dict: "{{ docker_sysctl_config
+        | combine(docker_sysctl_overwrite | default({})) }}"
+      when: item.key not in docker_sysctl_unsupported_entries | default()
+
+    - name: Ensure kernel modules are loaded and persistant between reboots
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: present
+        persistent: present
+      loop: "{{ docker_kernel_modules }}"

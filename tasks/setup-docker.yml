@@ -1,0 +1,38 @@
+---
+- name: Configure docker daemon
+  ansible.builtin.copy:
+    content: "{{ docker_daemon_options | to_nice_json }}"
+    dest: "/etc/docker/daemon.json"
+    owner: "root"
+    group: "root"
+    mode: "600"
+  notify:
+    - Reload systemd services
+    - Restart docker
+
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Populate service facts
+  ansible.builtin.service_facts:
+
+- name: Check that docker service is running properly
+  ansible.builtin.assert:
+    that: ansible_facts.services['docker.service'].state == 'running'
+  retries: 3
+  delay: 3
+
+- name: Change docker socket ownership, group and permissions
+  ansible.builtin.file:
+    path: /var/run/docker.sock
+    owner: root
+    group: docker
+    mode: '0660'
+
+- name: Add docker helper
+  ansible.builtin.copy:
+    src: "files/docker-secure-run"
+    dest: "/usr/local/bin/docker-secure-run"
+    owner: "root"
+    group: "root"
+    mode: "0755"

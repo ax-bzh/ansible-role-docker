@@ -1,0 +1,37 @@
+---
+# meta/main.yml - Ansible Galaxy metadata
+
+galaxy_info:
+  role_name: docker
+  author: ax-bzh
+  description: >-
+    Install and configure Docker on Debian-based systems with security hardening.
+    Includes AppArmor profiles, auditd rules, kernel hardening, and secure defaults.
+
+  license: MIT
+
+  min_ansible_version: "2.14"
+
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+
+  galaxy_tags:
+    - docker
+    - containers
+    - security
+    - apparmor
+    - auditd
+    - hardening
+    - system
+    - orchestration
+    - homelab
+
+dependencies: []
